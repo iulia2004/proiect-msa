@@ -2,10 +2,10 @@
 {% load flauna %}
 {% block content %}
 <header class="page-heading">
-  <div><p class="eyebrow">Un colț verde</p><h1 class="page-title">Plantele mele</h1><p class="page-description">Un strop de atenție pentru fiecare frunză.</p></div>
+  <div><p class="eyebrow">A green corner</p><h1 class="page-title">My plants</h1><p class="page-description">A little attention for every leaf.</p></div>
   <div class="page-heading__actions">
-    <a href="{% url 'plant_new' %}" class="button button-secondary">{% icon "plus" 16 %} Adaugă manual</a>
-    <a href="{% url 'plant_scan' %}" class="button button-primary">{% icon "camera" 16 %} Scanează o plantă</a>
+    <a href="{% url 'plant_new' %}" class="button button-secondary">{% icon "plus" 16 %} Add manually</a>
+    <a href="{% url 'plant_scan' %}" class="button button-primary">{% icon "camera" 16 %} Scan a plant</a>
   </div>
 </header>
 {% if plants %}
@@ -26,11 +26,11 @@
 {% else %}
   <div class="surface empty-state">
     <span class="empty-state__icon" aria-hidden="true">🌱</span>
-    <h2>Grădina ta începe aici</h2>
-    <p>Adaugă o plantă manual sau scanează o fotografie pentru identificare și sfaturi personalizate.</p>
+    <h2>Your garden starts here</h2>
+    <p>Add a plant manually or scan a photo for identification and personalized tips.</p>
     <div class="empty-state__actions">
-      <a href="{% url 'plant_new' %}" class="button button-secondary">Adaugă manual</a>
-      <a href="{% url 'plant_scan' %}" class="button button-primary">{% icon "camera" 16 %} Scanează o plantă</a>
+      <a href="{% url 'plant_new' %}" class="button button-secondary">Add manually</a>
+      <a href="{% url 'plant_scan' %}" class="button button-primary">{% icon "camera" 16 %} Scan a plant</a>
     </div>
   </div>
 {% endif %}

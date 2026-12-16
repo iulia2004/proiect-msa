@@ -1,0 +1,85 @@
+{% load static flauna %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% if mode == "pet" %}Identify a pet{% else %}Scan a plant{% endif %} · Flauna</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="{% static 'icons/icon-192.png' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'camera.css' %}">
+</head>
+<body>
+<main class="cam" id="cam" data-mode="{{ mode }}"
+      data-plant-url="{% url 'plant_scan' %}" data-pet-url="{% url 'pet_identify' %}"
+      data-csrf="{{ csrf_token }}">
+
+  <div class="cam__view">
+    <video class="cam__video" id="cam-video" autoplay playsinline muted></video>
+    <img class="cam__preview" id="cam-preview" alt="Selected photo" hidden>
+
+    <div class="cam__guide" id="cam-guide" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+    <div class="cam__fallback" id="cam-fallback" hidden>
+      <span class="cam__fallback-icon">{% icon "camera" 30 %}</span>
+      <p id="cam-fallback-text">The camera is not available here.</p>
+      <label class="cam__pill">
+        <input type="file" accept="image/*" capture="environment" id="cam-native" hidden>
+        {% icon "camera" 18 %} Take a photo
+      </label>
+      <p class="cam__fallback-hint">or choose one from your gallery below</p>
+    </div>
+
+    <header class="cam__top">
+      <a href="{% url 'home' %}" class="cam__round" id="cam-close" aria-label="Close camera">{% icon "x" 22 %}</a>
+      <p class="cam__hint" id="cam-hint">{% if mode == "pet" %}Center the pet in the frame{% else %}Center the plant in the frame{% endif %}</p>
+      <span class="cam__round cam__round--ghost" aria-hidden="true"></span>
+    </header>
+
+    <div class="cam__toast" id="cam-toast" role="alert" {% if not error %}hidden{% endif %}>{{ error }}</div>
+
+    <div class="cam__busy" id="cam-busy" hidden>
+      <span class="cam__spinner" aria-hidden="true"></span>
+      <strong>Analyzing…</strong>
+      <p>This can take from a few seconds to a few minutes (longer the first time). Please keep this page open.</p>
+    </div>
+  </div>
+
+  <footer class="cam__bottom">
+    <!-- shooting controls -->
+    <div id="cam-shoot">
+      <div class="cam__modes" role="tablist" aria-label="What are you scanning?">
+        <button type="button" role="tab" class="cam__mode" data-mode="plant">Plant</button>
+        <button type="button" role="tab" class="cam__mode" data-mode="pet">Pet</button>
+      </div>
+      <div class="cam__controls">
+        <label class="cam__gallery" title="Choose from gallery">
+          <input type="file" accept="image/*" id="cam-file" hidden>
+          {% if last_photo %}<img src="{{ last_photo }}" alt="">{% else %}{% icon "image" 24 %}{% endif %}
+          <span class="sr-only">Choose from gallery</span>
+        </label>
+        <button type="button" class="cam__shutter" id="cam-shutter" aria-label="Take photo" disabled></button>
+        <button type="button" class="cam__round cam__flip" id="cam-flip" aria-label="Switch camera" hidden>{% icon "flip" 22 %}</button>
+        <span class="cam__flip-spacer" id="cam-flip-spacer" aria-hidden="true"></span>
+      </div>
+    </div>
+
+    <!-- review controls -->
+    <div id="cam-review" hidden>
+      <div class="cam__where" id="cam-where" role="radiogroup" aria-label="Where does the plant live?">
+        <label><input type="radio" name="location" value="interior" checked><span>Indoors</span></label>
+        <label><input type="radio" name="location" value="exterior"><span>Outdoors</span></label>
+      </div>
+      <div class="cam__review-actions">
+        <button type="button" class="cam__text-btn" id="cam-retake">Retake</button>
+        <button type="button" class="cam__pill cam__pill--primary" id="cam-send">{% icon "sparkle" 18 %} <span id="cam-send-label">Analyze plant</span></button>
+      </div>
+    </div>
+  </footer>
+</main>
+<script src="{% static 'camera.js' %}"></script>
+</body>
+</html>

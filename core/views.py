@@ -3,18 +3,20 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import ai, push
-from .forms import (CommentForm, PetForm, PetScanForm, PlantForm, PlantScanForm, PostForm, SaveIdentifiedPetForm, TaskForm, VaccineForm)
+from .forms import (AccountForm, CommentForm, PetForm, PetScanForm, PlantForm, PlantScanForm, PostForm, SaveIdentifiedPetForm, TaskForm, VaccineForm)
 from .image_utils import prepare_photo
-from .models import (PET_KINDS, PLANT_KINDS, CareTask, Pet, Plant, PushSubscription, Scan, Toxicity, Vote, Post)
+from .models import (PET_KINDS, PLANT_KINDS, CareTask, Comment, Pet, Plant, PushSubscription, Scan, Toxicity, Vote, Post)
 
 
 # ---------- home / login ----------
@@ -38,15 +40,41 @@ def home(request):
 
 
 # ---------- plants ----------
+def _matches_latin(species, latin):
+    """True if `species` is the Latin name or genus `latin` (e.g. "Lilium" matches "Lilium candidum")."""
+    species, latin = species.casefold().split(), latin.casefold().split()
+    return bool(latin) and species[:len(latin)] == latin
+
+
 def toxic_alerts(plant, pets):
-    text = f"{plant.species} {plant.common_name}".lower().strip()
-    if not text or not pets:
+    species = plant.species.strip()
+    common = plant.common_name.strip().casefold()
+    if not (species or common) or not pets:
         return []
     out = []
     for t in Toxicity.objects.filter(pet_species__in={p.species for p in pets}):
-        if t.plant_name.lower() in text or (t.common_name and t.common_name.lower() in text):
+        # Whole-name matching only: a substring check would flag a "peace lily" as a true lily (Lilium).
+        if _matches_latin(species, t.plant_name) or (common and t.common_name.casefold() == common):
             out += [(p, t) for p in pets if p.species == t.pet_species]
     return out
+
+
+def toxic_plants_for(pet, plants):
+    """The other direction: which of the user's plants are toxic for this pet -> [(plant, toxicity)]."""
+    return [(plant, tox) for plant in plants for _, tox in toxic_alerts(plant, [pet])]
+
+
+def _warn_toxic_plants(request, pet):
+    found = toxic_plants_for(pet, list(request.user.plants.all()))
+    if found:
+        names = ", ".join(sorted({str(plant) for plant, _ in found}))
+        messages.warning(request, f"⚠️ Warning: some of your plants are toxic to {pet.name}: {names}.")
+
+
+def _save_pet_photo(request, pet):
+    if "photo" in request.FILES:  # a new photo was chosen; otherwise keep the current one
+        photo_name, photo_content = prepare_photo(request.FILES["photo"])
+        pet.photo.save(photo_name, photo_content, save=False)
 
 
 @login_required
@@ -54,42 +82,68 @@ def plant_list(request):
     return render(request, "plants/list.html", {"plants": Plant.objects.filter(owner=request.user)})
 
 
+def _camera(request, mode, error=""):
+    """Full-screen camera page used for both plant scans and pet identification."""
+    last = Scan.objects.filter(owner=request.user).exclude(image="").first()
+    return render(request, "camera.html", {
+        "mode": mode,
+        "error": error,
+        "last_photo": last.image.url if last else "",
+    }, status=400 if error else 200)
+
+
+def _camera_done(request, url):
+    # The camera page submits with fetch(): answer with JSON so that flash messages
+    # (e.g. the toxicity warning) survive until the browser opens the result page.
+    if request.headers.get("X-Camera"):
+        return JsonResponse({"url": url})
+    return redirect(url)
+
+
+def _camera_error(request, mode, form):
+    error = "Could not read this photo. Try a JPG, PNG or WebP image."
+    if "photo" not in form.errors:
+        error = "Please check the details and try again."
+    if request.headers.get("X-Camera"):
+        return JsonResponse({"error": error}, status=400)
+    return _camera(request, mode, error)
+
+
 @login_required
 def plant_scan(request):
-    form = PlantScanForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
-        plant = form.save(commit=False)
-        plant.owner = request.user
-        photo_name, photo_content = prepare_photo(form.cleaned_data["photo"])
-        plant.photo.save(photo_name, photo_content, save=False)
-        plant.save()
-        cands = ai.identify(plant.photo.path, "plant")
-        top = cands[0] if cands else {}
-        plant.species = top.get("species", "")
-        plant.common_name = top.get("common_name", "")
-        if not plant.name:
-            plant.name = plant.common_name or plant.species or "Plantă nouă"
-        plant.save()
-        rep = ai.diagnose_plant(plant.photo.path, plant.species, plant.common_name)
-        Scan.objects.create(
-            owner=request.user, kind="plant", image=plant.photo.name, plant=plant,
-            species=plant.species, common_name=plant.common_name, score=top.get("score", 0),
-            candidates=cands, health=rep["health"], diagnosis=rep["diagnosis"],
-            advice=rep["advice"], confidence=rep["confidence"],
+    if request.method != "POST":
+        return _camera(request, "plant")
+    form = PlantScanForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return _camera_error(request, "plant", form)
+    plant = form.save(commit=False)
+    plant.owner = request.user
+    photo_name, photo_content = prepare_photo(form.cleaned_data["photo"])
+    plant.photo.save(photo_name, photo_content, save=False)
+    plant.save()
+    cands = ai.identify(plant.photo.path, "plant")
+    top = cands[0] if cands else {}
+    plant.species = top.get("species", "")
+    plant.common_name = top.get("common_name", "")
+    if not plant.name:
+        plant.name = plant.common_name or plant.species or "New plant"
+    plant.save()
+    rep = ai.diagnose_plant(plant.photo.path, plant.species, plant.common_name)
+    Scan.objects.create(
+        owner=request.user, kind="plant", image=plant.photo.name, plant=plant,
+        species=plant.species, common_name=plant.common_name, score=top.get("score", 0),
+        candidates=cands, health=rep["health"], diagnosis=rep["diagnosis"],
+        advice=rep["advice"], confidence=rep["confidence"], variety=rep.get("variety", ""),
+    )
+    today = timezone.localdate()
+    for kind, title, days in (("udat", "Watering", 7), ("fertilizat", "Fertilizing", 30)):
+        CareTask.objects.create(
+            owner=request.user, plant=plant, kind=kind, title=title,
+            frequency_days=days, next_due=today + timedelta(days=days),
         )
-        today = timezone.localdate()
-        for kind, title, days in (("udat", "Udat", 7), ("fertilizat", "Fertilizat", 30)):
-            CareTask.objects.create(
-                owner=request.user, plant=plant, kind=kind, title=title,
-                frequency_days=days, next_due=today + timedelta(days=days),
-            )
-        if toxic_alerts(plant, list(request.user.pets.all())):
-            messages.warning(request, "⚠️ Atenție: planta aceasta este toxică pentru unul dintre animalele tale!")
-        return redirect("plant_detail", plant.pk)
-    return render(request, "form.html", {
-        "title": "Scanează o plantă 🌿", "form": form, "multipart": True, "wait": True,
-        "submit": "Analizează planta",
-    })
+    if toxic_alerts(plant, list(request.user.pets.all())):
+        messages.warning(request, "⚠️ Warning: this plant is toxic to one of your pets!")
+    return _camera_done(request, plant.get_absolute_url())
 
 
 @login_required
@@ -108,18 +162,37 @@ def plant_new(request):
             owner=request.user,
             plant=plant,
             kind="udat",
-            title="Udat",
+            title="Watering",
             frequency_days=7,
             next_due=today + timedelta(days=7),
         )
         if toxic_alerts(plant, list(request.user.pets.all())):
-            messages.warning(request, "⚠️ Atenție: planta aceasta poate fi toxică pentru unul dintre animalele tale!")
+            messages.warning(request, "⚠️ Warning: this plant may be toxic to one of your pets!")
         return redirect("plant_detail", plant.pk)
     return render(request, "form.html", {
-        "title": "Adaugă o plantă",
+        "title": "Add a plant",
         "form": form,
         "multipart": True,
-        "submit": "Salvează planta",
+        "submit": "Save plant",
+    })
+
+
+@login_required
+def plant_edit(request, pk):
+    plant = get_object_or_404(Plant, pk=pk, owner=request.user)
+    form = PlantForm(request.POST or None, request.FILES or None, instance=plant)
+    if request.method == "POST" and form.is_valid():
+        plant = form.save(commit=False)
+        if "photo" in request.FILES:  # a new photo was chosen; otherwise keep the current one
+            photo_name, photo_content = prepare_photo(request.FILES["photo"])
+            plant.photo.save(photo_name, photo_content, save=False)
+        plant.save()
+        return redirect(plant)
+    return render(request, "form.html", {
+        "title": f"Edit {plant}",
+        "form": form,
+        "multipart": True,
+        "submit": "Save changes",
     })
 
 
@@ -146,7 +219,7 @@ def _add_task(request, target, kinds, back):
             t.title = t.get_kind_display()
         t.save()
     else:
-        messages.error(request, "Completează corect formularul.")
+        messages.error(request, "Please fill in the form correctly.")
     return redirect(back)
 
 
@@ -172,26 +245,34 @@ def pet_list(request):
 
 @login_required
 def pet_new(request):
-    form = PetForm(request.POST or None)
+    form = PetForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         pet = form.save(commit=False)
         pet.owner = request.user
+        _save_pet_photo(request, pet)
         pet.save()
+        _warn_toxic_plants(request, pet)
         return redirect("pet_detail", pet.pk)
-    return render(request, "form.html", {"title": "Adaugă un animal 🐾", "form": form, "submit": "Salvează"})
+    return render(request, "form.html", {"title": "Add a pet 🐾", "form": form, "multipart": True, "submit": "Save"})
 
 
 @login_required
 def pet_edit(request, pk):
     pet = get_object_or_404(Pet, pk=pk, owner=request.user)
-    form = PetForm(request.POST or None, instance=pet)
+    old_species = pet.species
+    form = PetForm(request.POST or None, request.FILES or None, instance=pet)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        pet = form.save(commit=False)
+        _save_pet_photo(request, pet)
+        pet.save()
+        if pet.species != old_species:
+            _warn_toxic_plants(request, pet)
         return redirect("pet_detail", pet.pk)
     return render(request, "form.html", {
-        "title": f"Editează profilul lui {pet.name}",
+        "title": f"Edit {pet.name}'s profile",
         "form": form,
-        "submit": "Salvează modificările",
+        "multipart": True,
+        "submit": "Save changes",
     })
 
 
@@ -201,6 +282,7 @@ def pet_detail(request, pk):
     return render(request, "pets/detail.html", {
         "pet": pet,
         "photo_scan": pet.scans.first(),
+        "toxic_plants": toxic_plants_for(pet, list(request.user.plants.all())),
         "tasks": pet.tasks.filter(active=True),
         "vaccine_form": VaccineForm(pet),
         "task_form": TaskForm(kinds=PET_KINDS),
@@ -220,7 +302,7 @@ def pet_add_vaccine(request, pk):
             last_done=given, doses_left=rule.boosters,
         )
     else:
-        messages.error(request, "Alege un vaccin și o dată validă.")
+        messages.error(request, "Choose a vaccine and a valid date.")
     return redirect(pet)
 
 
@@ -240,32 +322,31 @@ def pet_delete(request, pk):
 
 @login_required
 def pet_identify(request):
-    form = PetScanForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid():
-        photo_name, photo_content = prepare_photo(form.cleaned_data["photo"])
-        scan = Scan(owner=request.user, kind="animal")
-        scan.image.save(photo_name, photo_content, save=False)
-        scan.save()
-        cands = ai.identify(scan.image.path, "animal")
-        top = cands[0] if cands else {}
-        rep = ai.pet_advice(scan.image.path, top.get("species", ""), top.get("common_name", ""))
-        scan.species, scan.common_name, scan.score = top.get("species", ""), top.get("common_name", ""), top.get("score", 0)
-        scan.candidates = cands
-        scan.health, scan.diagnosis, scan.advice, scan.confidence = (
-            rep["health"], rep["diagnosis"], rep["advice"], rep["confidence"])
-        scan.save()
-        return redirect("scan_detail", scan.pk)
-    return render(request, "form.html", {
-        "title": "Identifică un animal 🔍", "form": form, "multipart": True, "wait": True,
-        "submit": "Identifică",
-    })
+    if request.method != "POST":
+        return _camera(request, "pet")
+    form = PetScanForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return _camera_error(request, "pet", form)
+    photo_name, photo_content = prepare_photo(form.cleaned_data["photo"])
+    scan = Scan(owner=request.user, kind="animal")
+    scan.image.save(photo_name, photo_content, save=False)
+    scan.save()
+    cands = ai.identify(scan.image.path, "animal")
+    top = cands[0] if cands else {}
+    rep = ai.pet_advice(scan.image.path, top.get("species", ""), top.get("common_name", ""))
+    scan.species, scan.common_name, scan.score = top.get("species", ""), top.get("common_name", ""), top.get("score", 0)
+    scan.candidates = cands
+    scan.health, scan.diagnosis, scan.advice, scan.confidence = (
+        rep["health"], rep["diagnosis"], rep["advice"], rep["confidence"])
+    scan.save()
+    return _camera_done(request, reverse("scan_detail", args=[scan.pk]))
 
 
 @login_required
 def scan_detail(request, pk):
     scan = get_object_or_404(Scan, pk=pk, owner=request.user, kind="animal")
     initial = {
-        "name": scan.common_name or scan.species or "Animal nou",
+        "name": scan.common_name or scan.species or "New pet",
         "species": _pet_species_from_identification(scan.common_name),
         "location": "interior",
     }
@@ -276,16 +357,17 @@ def scan_detail(request, pk):
 
 
 def _pet_species_from_identification(common_name):
+    # English names come from labels.py; Romanian ones are kept for scans saved before the translation.
     name = common_name.casefold()
-    if "câine" in name:
+    if name in ("dog", "câine"):
         return "caine"
-    if "pisic" in name:
+    if name in ("cat", "pisică"):
         return "pisica"
-    if "iepure" in name:
+    if name in ("rabbit", "iepure"):
         return "iepure"
-    if "hamster" in name:
+    if name == "hamster":
         return "hamster"
-    if any(bird in name for bird in ("peruș", "nimf", "canar", "papagal")):
+    if any(bird in name for bird in ("budgie", "cockatiel", "canary", "parrot", "peruș", "nimf", "canar", "papagal")):
         return "pasare"
     return "altul"
 
@@ -304,7 +386,9 @@ def scan_save_pet(request, pk):
             name=form.cleaned_data["name"],
             species=form.cleaned_data["species"],
             location=form.cleaned_data["location"],
+            photo=scan.image.name,  # the identification photo becomes the profile photo
         )
+        _warn_toxic_plants(request, pet)
         scan.pet = pet
         scan.save(update_fields=["pet"])
         return redirect(pet)
@@ -317,6 +401,13 @@ def scan_save_pet(request, pk):
 @require_POST
 def task_done(request, pk):
     get_object_or_404(CareTask, pk=pk, owner=request.user).mark_done()
+    return HttpResponse("", headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_POST
+def task_snooze(request, pk):
+    get_object_or_404(CareTask, pk=pk, owner=request.user, active=True).snooze()
     return HttpResponse("", headers={"HX-Refresh": "true"})
 
 
@@ -354,8 +445,8 @@ def post_new(request):
             post.author = request.user
             post.save()
             return redirect(post)
-        messages.error(request, f"Mesajul a fost respins de moderare. {why}")
-    return render(request, "form.html", {"title": "Postare nouă", "form": form, "submit": "Publică", "wait": True})
+        messages.error(request, f"Your post was rejected by moderation. {why}")
+    return render(request, "form.html", {"title": "New post", "form": form, "submit": "Publish", "wait": True})
 
 
 @login_required
@@ -369,13 +460,57 @@ def post_detail(request, pk):
             c.post, c.author = post, request.user
             c.save()
             return redirect(post)
-        messages.error(request, f"Comentariul a fost respins de moderare. {why}")
+        messages.error(request, f"Your comment was rejected by moderation. {why}")
     return render(request, "forum/detail.html", {
         "post": post, "form": form,
         "comments": post.comments.filter(is_hidden=False).select_related("author"),
         "count": post.votes.count(),
         "voted": post.votes.filter(user=request.user).exists(),
     })
+
+
+@login_required
+def post_edit(request, pk):
+    post = get_object_or_404(Post, pk=pk, author=request.user, is_hidden=False)
+    form = PostForm(request.POST or None, instance=post)
+    if request.method == "POST" and form.is_valid():
+        ok, why = ai.moderate(form.cleaned_data["title"] + "\n" + form.cleaned_data["body"])
+        if ok:
+            form.save()
+            messages.success(request, "Your post was updated.")
+            return redirect(post)
+        messages.error(request, f"Your post was rejected by moderation. {why}")
+    return render(request, "form.html", {"title": "Edit post", "form": form, "submit": "Save changes", "wait": True})
+
+
+@login_required
+@require_POST
+def post_delete(request, pk):
+    get_object_or_404(Post, pk=pk, author=request.user).delete()
+    messages.success(request, "Your post was deleted.")
+    return redirect("forum_list")
+
+
+@login_required
+def comment_edit(request, pk):
+    comment = get_object_or_404(Comment, pk=pk, author=request.user, is_hidden=False, post__is_hidden=False)
+    form = CommentForm(request.POST or None, instance=comment)
+    if request.method == "POST" and form.is_valid():
+        ok, why = ai.moderate(form.cleaned_data["body"])
+        if ok:
+            form.save()
+            return redirect(comment.post)
+        messages.error(request, f"Your comment was rejected by moderation. {why}")
+    return render(request, "form.html", {"title": "Edit comment", "form": form, "submit": "Save changes", "wait": True})
+
+
+@login_required
+@require_POST
+def comment_delete(request, pk):
+    comment = get_object_or_404(Comment, pk=pk, author=request.user)
+    post = comment.post
+    comment.delete()
+    return redirect(post) if not post.is_hidden else redirect("forum_list")
 
 
 @login_required
@@ -386,6 +521,39 @@ def post_vote(request, pk):
     if not created:
         vote.delete()
     return render(request, "_vote.html", {"post": post, "count": post.votes.count(), "voted": created})
+
+
+# ---------- account ----------
+@login_required
+def account(request):
+    form = AccountForm(request.POST or None, instance=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Your details were saved.")
+        return redirect("account")
+    return render(request, "account.html", {
+        "form": form,
+        "has_password": request.user.has_usable_password(),
+        "google": request.user.socialaccount_set.filter(provider="google").exists(),
+        "counts": {
+            "plants": request.user.plants.count(),
+            "pets": request.user.pets.count(),
+            "posts": request.user.posts.count(),
+        },
+    })
+
+
+@login_required
+@require_POST
+def account_delete(request):
+    user = request.user
+    if request.POST.get("confirm", "").strip() != user.username:
+        messages.error(request, "Type your username exactly to confirm deleting your account.")
+        return redirect("account")
+    logout(request)
+    user.delete()  # plants, pets, reminders, scans, posts and comments are deleted with it
+    messages.success(request, "Your account and all its data were deleted.")
+    return redirect("login")
 
 
 # ---------- push + PWA ----------
@@ -407,11 +575,11 @@ def push_subscribe(request):
 @login_required
 @require_POST
 def push_test(request):
-    n = push.send_to_user(request.user, "Flauna 🌿", "Notificările funcționează!", "/")
+    n = push.send_to_user(request.user, "Flauna 🌿", "Notifications are working!", "/")
     if n:
-        messages.success(request, "Notificare trimisă. Ar trebui să o primești în câteva secunde.")
+        messages.success(request, "Notification sent. You should receive it in a few seconds.")
     else:
-        messages.error(request, "Nu am putut trimite. Apasă mai întâi „Activează notificările” și verifică cheile VAPID din .env.")
+        messages.error(request, "Could not send it. Press \"Enable\" first and check the VAPID keys in .env.")
     return redirect("home")
 
 
@@ -425,7 +593,7 @@ def manifest(request):
     return JsonResponse({
         "name": "Flauna",
         "short_name": "Flauna",
-        "description": "Îngrijire pentru plante și animale de companie",
+        "description": "Care for plants and pets",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",

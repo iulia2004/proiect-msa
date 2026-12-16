@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load flauna %}
+{% block title %}Page not found · Flauna{% endblock %}
+{% block content %}
+<section class="error-page">
+  <div>
+    <p class="error-page__code">404</p>
+    <h1>This page has wandered off 🌿</h1>
+    <p>The link may be wrong, or the page was deleted. Let's get you back to your plants and pets.</p>
+    <a href="/" class="button button-primary">{% icon "home" 16 %} Back to Flauna</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,7 +1,7 @@
 from django.conf import settings
 
 
-NAV_SECTIONS = [("/plante", "plants"), ("/animale", "pets"), ("/scan", "pets"), ("/forum", "forum")]
+NAV_SECTIONS = [("/plants", "plants"), ("/pets", "pets"), ("/scan", "pets"), ("/forum", "forum")]
 
 
 def globals(request):

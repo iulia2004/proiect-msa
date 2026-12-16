@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load flauna %}
+{% block title %}My account · Flauna{% endblock %}
+{% block content %}
+<div class="narrow">
+  <header class="page-heading page-heading--compact">
+    <div><p class="eyebrow">Settings</p><h1 class="page-title">My account</h1></div>
+  </header>
+
+  <section class="surface account-card">
+    <span class="account-card__avatar" aria-hidden="true">{{ request.user|display_name|initial }}</span>
+    <div class="account-card__info">
+      <strong>{% if request.user.get_full_name %}{{ request.user.get_full_name }}{% else %}{{ request.user.username }}{% endif %}</strong>
+      <span>@{{ request.user.username }} · {{ request.user.email }}</span>
+      <span>Member since {{ request.user.date_joined|date:"F Y" }}{% if google %} · signed in with Google{% endif %}</span>
+    </div>
+    <dl class="account-card__stats">
+      <div><dt>Plants</dt><dd>{{ counts.plants }}</dd></div>
+      <div><dt>Pets</dt><dd>{{ counts.pets }}</dd></div>
+      <div><dt>Posts</dt><dd>{{ counts.posts }}</dd></div>
+    </dl>
+  </section>
+
+  <form method="post" class="surface form-panel">
+    {% csrf_token %}
+    <div class="form-panel__head">
+      <span class="form-panel__icon">{% icon "user" 18 %}</span>
+      <h2 class="section-title section-title--inside">Your name</h2>
+    </div>
+    <p class="text-muted mb-4">Your first name is used to greet you. In the community, others see your first name and the initial of your last name.</p>
+    <div class="form-grid">
+      {% for f in form %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+          {{ f }}
+          {% if f.errors %}<p class="field-error">{{ f.errors|join:", " }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <button class="button button-primary">Save</button>
+  </form>
+
+  <section class="surface form-panel">
+    <div class="form-panel__head">
+      <span class="form-panel__icon">🔒</span>
+      <h2 class="section-title section-title--inside">Password</h2>
+    </div>
+    {% if has_password %}
+      <p class="text-muted mb-4">Change the password you use to log in.</p>
+      <a href="{% url 'account_change_password' %}" class="button button-secondary">Change password</a>
+    {% else %}
+      <p class="text-muted mb-4">You log in with Google. You can also set a password to log in with your email or username.</p>
+      <a href="{% url 'account_set_password' %}" class="button button-secondary">Set a password</a>
+    {% endif %}
+  </section>
+
+  <section class="surface form-panel danger-zone">
+    <div class="form-panel__head">
+      <span class="form-panel__icon">{% icon "trash" 18 %}</span>
+      <h2 class="section-title section-title--inside">Delete account</h2>
+    </div>
+    <p class="text-muted mb-4">This permanently deletes your account together with your plants, pets, reminders, photos, posts and comments. It cannot be undone.</p>
+    <form method="post" action="{% url 'account_delete' %}" onsubmit="return confirm('Delete your account and all your data? This cannot be undone.')">
+      {% csrf_token %}
+      <div class="field">
+        <label for="confirm-delete">Type your username <b>{{ request.user.username }}</b> to confirm</label>
+        <input id="confirm-delete" name="confirm" autocomplete="off" spellcheck="false" required>
+      </div>
+      <button class="button button-danger">{% icon "trash" 16 %} Delete my account</button>
+    </form>
+  </section>
+
+  <a href="/accounts/logout/" class="button button-ghost">{% icon "logout" 16 %} Log out</a>
+</div>
+{% endblock %}

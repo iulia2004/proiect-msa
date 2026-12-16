@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% load flauna %}
 {% block content %}
-<a href="{% url 'pet_list' %}" class="back-link">{% icon "arrow-left" 16 %} Animalele mele</a>
+<a href="{% url 'pet_list' %}" class="back-link">{% icon "arrow-left" 16 %} My pets</a>
 <div class="detail-layout">
   <aside class="detail-layout__side">
     <div class="surface profile">
-      {% if photo_scan %}
-        <div class="profile__photo"><img src="{{ photo_scan.image.url }}" alt="Fotografia lui {{ pet.name }}"></div>
+      {% if pet.photo %}
+        <div class="profile__photo"><img src="{{ pet.photo.url }}" alt="Photo of {{ pet.name }}"></div>
+      {% elif photo_scan %}
+        <div class="profile__photo"><img src="{{ photo_scan.image.url }}" alt="Photo of {{ pet.name }}"></div>
       {% else %}
         <div class="profile__photo profile__photo--empty profile__photo--{{ pet.species }}" aria-hidden="true">{{ pet.species|species_emoji }}</div>
       {% endif %}
@@ -15,27 +17,35 @@
         <h1 class="page-title">{{ pet.name }}</h1>
         <div class="chip-row">
           <span class="chip">{% icon "pin" 13 %} {{ pet.get_location_display }}</span>
-          {% if pet.birth_date %}<span class="chip">{% icon "calendar" 13 %} {{ pet.birth_date|date:"d.m.Y" }}</span>{% endif %}
+          {% if pet.birth_date %}<span class="chip" title="Born {{ pet.birth_date|date:'j M Y' }}">🎂 {% if pet.age_display %}{{ pet.age_display }} old{% else %}{{ pet.birth_date|date:"j M Y" }}{% endif %}</span>{% endif %}
           {% if pet.weight_kg %}<span class="chip">⚖️ {{ pet.weight_kg }} kg</span>{% endif %}
         </div>
       </div>
       <div class="profile__actions">
-        <a href="{% url 'pet_edit' pet.pk %}" class="button button-secondary">{% icon "edit" 16 %} Editează</a>
-        <form method="post" action="{% url 'pet_delete' pet.pk %}" onsubmit="return confirm('Ștergi profilul lui {{ pet.name|escapejs }} și reminderele asociate?')">
+        <a href="{% url 'pet_edit' pet.pk %}" class="button button-secondary">{% icon "edit" 16 %} Edit</a>
+        <form method="post" action="{% url 'pet_delete' pet.pk %}" onsubmit="return confirm('Delete {{ pet.name|escapejs }}\'s profile and its reminders?')">
           {% csrf_token %}
-          <button class="button button-danger w-full">{% icon "trash" 16 %} Șterge</button>
+          <button class="button button-danger w-full">{% icon "trash" 16 %} Delete</button>
         </form>
       </div>
     </div>
   </aside>
 
   <div class="detail-layout__main">
+    {% for plant, tox in toxic_plants %}
+      <div class="alert-card">
+        <span class="alert-card__icon">{% icon "alert" 20 %}</span>
+        <div><strong>Your <a href="{{ plant.get_absolute_url }}">{{ plant }}</a> is toxic for {{ pet.name }}</strong> – severity: {{ tox.get_level_display|lower }}.
+        {{ tox.note }} Keep it out of reach and call your vet if {{ pet.name }} eats any of it.</div>
+      </div>
+    {% endfor %}
+
     <section class="surface section-card">
-      <div class="section-heading"><div><p class="eyebrow">Îngrijire</p><h2 class="section-title section-title--inside">Remindere</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">Care</p><h2 class="section-title section-title--inside">Reminders</h2></div></div>
       {% if tasks %}
         <ul class="task-list">{% for t in tasks %}{% include "_task.html" %}{% endfor %}</ul>
       {% else %}
-        <div class="empty-inline"><span class="empty-inline__emoji">🥣</span><p>Niciun reminder activ. Adaugă un vaccin sau o hrănire mai jos.</p></div>
+        <div class="empty-inline"><span class="empty-inline__emoji">🥣</span><p>No active reminders. Add a vaccine or a feeding below.</p></div>
       {% endif %}
     </section>
 
@@ -43,21 +53,21 @@
       {% csrf_token %}
       <div class="form-panel__head">
         <span class="form-panel__icon">💉</span>
-        <h3 class="section-title section-title--inside">Adaugă un vaccin făcut</h3>
+        <h3 class="section-title section-title--inside">Add a vaccine given</h3>
       </div>
       {% if vaccine_form.fields.rule.queryset.exists %}
         <div class="form-grid">
           {% for f in vaccine_form %}<div class="field"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}</div>{% endfor %}
         </div>
-        <button class="button button-primary">Calculează următoarea doză</button>
+        <button class="button button-primary">Calculate the next dose</button>
       {% else %}
-        <p class="text-muted">Nu există reguli de vaccinare pentru această specie. Adaugă-le în panoul Admin.</p>
+        <p class="text-muted">There are no vaccination rules for this species. Add them in the Admin panel.</p>
       {% endif %}
-      <p class="fine-print">Datele sunt calculate din scheme standard. Confirmă întotdeauna cu medicul veterinar.</p>
+      <p class="fine-print">Dates are calculated from standard schedules. Always confirm with your vet.</p>
     </form>
 
     {% url 'pet_add_task' pet.pk as action %}
-    {% include "_task_form.html" with heading="Adaugă hrănire sau deparazitare" %}
+    {% include "_task_form.html" with heading="Add feeding or deworming" %}
   </div>
 </div>
 {% endblock %}

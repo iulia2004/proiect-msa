@@ -30,6 +30,13 @@ ICONS = {
     "alert": '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>'
              '<path d="M12 9v4"/><path d="M12 17h.01"/>',
     "pin": '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    "image": '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/>'
+             '<path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+    "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    "flip": '<path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/>'
+            '<circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/>',
     "repeat": '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/>'
               '<path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
 }
@@ -64,13 +71,24 @@ def species_emoji(species):
 
 @register.filter
 def display_name(user):
+    """First name given at sign-up (or by Google); the username for older accounts without one."""
+    first = (getattr(user, "first_name", "") or "").strip()
+    if first:
+        return first
     username = (getattr(user, "username", "") or "").strip()
     if username:
         return username
-    name = (getattr(user, "first_name", "") or "").strip()
-    if not name:
-        name = (getattr(user, "email", "") or getattr(user, "username", "")).split("@")[0]
-    return name.replace(".", " ").replace("_", " ").title()
+    return (getattr(user, "email", "") or "").split("@")[0] or "there"
+
+
+@register.filter
+def public_name(user):
+    """How other people see a user in the forum: "Erika S." (or the username for older accounts)."""
+    first = (getattr(user, "first_name", "") or "").strip()
+    last = (getattr(user, "last_name", "") or "").strip()
+    if first:
+        return f"{first} {last[:1].upper()}." if last else first
+    return getattr(user, "username", "") or "Someone"
 
 
 @register.filter

@@ -1,5 +1,5 @@
 {% load static flauna %}<!doctype html>
-<html lang="ro">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,19 +26,19 @@
       </a>
       {% if request.user.is_authenticated %}
         <div class="site-nav__links">
-          <a href="{% url 'home' %}" class="site-nav__link {% if nav_section == 'home' %}is-active{% endif %}">{% icon "home" 18 %}<span>Azi</span></a>
-          <a href="{% url 'plant_list' %}" class="site-nav__link {% if nav_section == 'plants' %}is-active{% endif %}">{% icon "leaf" 18 %}<span>Plante</span></a>
-          <a href="{% url 'pet_list' %}" class="site-nav__link {% if nav_section == 'pets' %}is-active{% endif %}">{% icon "paw" 18 %}<span>Animale</span></a>
-          <a href="{% url 'forum_list' %}" class="site-nav__link {% if nav_section == 'forum' %}is-active{% endif %}">{% icon "chat" 18 %}<span>Comunitate</span></a>
+          <a href="{% url 'home' %}" class="site-nav__link {% if nav_section == 'home' %}is-active{% endif %}">{% icon "home" 18 %}<span>Today</span></a>
+          <a href="{% url 'plant_list' %}" class="site-nav__link {% if nav_section == 'plants' %}is-active{% endif %}">{% icon "leaf" 18 %}<span>Plants</span></a>
+          <a href="{% url 'pet_list' %}" class="site-nav__link {% if nav_section == 'pets' %}is-active{% endif %}">{% icon "paw" 18 %}<span>Pets</span></a>
+          <a href="{% url 'forum_list' %}" class="site-nav__link {% if nav_section == 'forum' %}is-active{% endif %}">{% icon "chat" 18 %}<span>Community</span></a>
         </div>
         <div class="site-nav__user">
-          <span class="avatar" title="{{ request.user.email }}">{{ request.user|display_name|initial }}</span>
-          <a href="/accounts/logout/" class="site-nav__logout" title="Ieșire">{% icon "logout" 18 %}<span>Ieșire</span></a>
+          <a href="{% url 'account' %}" class="avatar" title="My account" aria-label="My account">{{ request.user|display_name|initial }}</a>
+          <a href="/accounts/logout/" class="site-nav__logout" title="Log out">{% icon "logout" 18 %}<span>Log out</span></a>
         </div>
       {% else %}
         <div class="site-nav__guest">
-          <a href="/accounts/login/" class="site-nav__link">Conectare</a>
-          <a href="/accounts/signup/" class="button button-primary button-sm">Creează cont</a>
+          <a href="/accounts/login/" class="site-nav__link">Log in</a>
+          <a href="/accounts/signup/" class="button button-primary button-sm">Sign up</a>
         </div>
       {% endif %}
     </div>
@@ -56,15 +56,15 @@
   </main>
 
   <footer class="site-footer">
-    <span class="site-footer__mark">{% icon "leaf" 14 %}</span> Flauna — cu grijă pentru tot ce crește.
+    <span class="site-footer__mark">{% icon "leaf" 14 %}</span> Flauna — caring for everything that grows.
   </footer>
 
   {% if request.user.is_authenticated %}
-    <nav class="tabbar" aria-label="Navigare principală">
-      <a href="{% url 'home' %}" class="tabbar__link {% if nav_section == 'home' %}is-active{% endif %}">{% icon "home" 22 %}<span>Azi</span></a>
-      <a href="{% url 'plant_list' %}" class="tabbar__link {% if nav_section == 'plants' %}is-active{% endif %}">{% icon "leaf" 22 %}<span>Plante</span></a>
-      <a href="{% url 'plant_scan' %}" class="tabbar__scan" title="Scanează o plantă">{% icon "camera" 24 %}</a>
-      <a href="{% url 'pet_list' %}" class="tabbar__link {% if nav_section == 'pets' %}is-active{% endif %}">{% icon "paw" 22 %}<span>Animale</span></a>
+    <nav class="tabbar" aria-label="Main navigation">
+      <a href="{% url 'home' %}" class="tabbar__link {% if nav_section == 'home' %}is-active{% endif %}">{% icon "home" 22 %}<span>Today</span></a>
+      <a href="{% url 'plant_list' %}" class="tabbar__link {% if nav_section == 'plants' %}is-active{% endif %}">{% icon "leaf" 22 %}<span>Plants</span></a>
+      <a href="{% url 'plant_scan' %}" class="tabbar__scan" title="Scan a plant">{% icon "camera" 24 %}</a>
+      <a href="{% url 'pet_list' %}" class="tabbar__link {% if nav_section == 'pets' %}is-active{% endif %}">{% icon "paw" 22 %}<span>Pets</span></a>
       <a href="{% url 'forum_list' %}" class="tabbar__link {% if nav_section == 'forum' %}is-active{% endif %}">{% icon "chat" 22 %}<span>Forum</span></a>
     </nav>
   {% endif %}

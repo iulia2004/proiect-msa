@@ -2,29 +2,50 @@
 {% load flauna %}
 {% block content %}
 <div class="narrow">
-  <a href="{% url 'forum_list' %}" class="back-link">{% icon "arrow-left" 16 %} Comunitate</a>
+  <a href="{% url 'forum_list' %}" class="back-link">{% icon "arrow-left" 16 %} Community</a>
   <article class="surface post-detail">
     <div class="post-card__meta mb-3">
+      <span class="author"><span class="author__avatar" aria-hidden="true">{{ post.author|display_name|initial }}</span>{{ post.author|public_name }}</span>
       <span class="chip chip--{{ post.category }}">{{ post.get_category_display }}</span>
       <span>{{ post.created|date:"j M Y, H:i" }}</span>
     </div>
     <h1 class="page-title">{{ post.title }}</h1>
     <div class="post-detail__body">{{ post.body|linebreaksbr }}</div>
-    <div class="post-detail__foot">{% include "_vote.html" %}</div>
+    <div class="post-detail__foot">
+      {% include "_vote.html" %}
+      {% if post.author_id == request.user.pk %}
+        <div class="owner-actions">
+          <a href="{% url 'post_edit' post.pk %}" class="button button-ghost button-sm">{% icon "edit" 15 %} Edit</a>
+          <form method="post" action="{% url 'post_delete' post.pk %}" onsubmit="return confirm('Delete this post and all its comments?')">{% csrf_token %}
+            <button class="button button-ghost button-sm owner-actions__delete">{% icon "trash" 15 %} Delete</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
   </article>
 
-  <h2 class="subsection-title">Comentarii <span class="count-badge count-badge--muted">{{ comments|length }}</span></h2>
+  <h2 class="subsection-title">Comments <span class="count-badge count-badge--muted">{{ comments|length }}</span></h2>
   {% if comments %}
     <ul class="comment-list">
       {% for c in comments %}
         <li class="comment">
-          <span class="comment__avatar" aria-hidden="true">{% icon "chat" 16 %}</span>
-          <div class="comment__bubble"><p>{{ c.body|linebreaksbr }}</p><time>{{ c.created|date:"j M Y, H:i" }}</time></div>
+          <span class="comment__avatar" aria-hidden="true">{{ c.author|display_name|initial }}</span>
+          <div class="comment__bubble">
+            <div class="comment__head"><strong>{{ c.author|public_name }}</strong>{% if c.author_id == post.author_id %}<span class="chip chip--op">Author</span>{% endif %}</div>
+            <p>{{ c.body|linebreaksbr }}</p>
+            <div class="comment__foot">
+              <time>{{ c.created|date:"j M Y, H:i" }}</time>
+              {% if c.author_id == request.user.pk %}
+                <a href="{% url 'comment_edit' c.pk %}">Edit</a>
+                <form method="post" action="{% url 'comment_delete' c.pk %}" onsubmit="return confirm('Delete this comment?')">{% csrf_token %}<button>Delete</button></form>
+              {% endif %}
+            </div>
+          </div>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <div class="empty-inline"><span class="empty-inline__emoji">🌱</span><p>Niciun comentariu încă. Scrie primul răspuns.</p></div>
+    <div class="empty-inline"><span class="empty-inline__emoji">🌱</span><p>No comments yet. Write the first reply.</p></div>
   {% endif %}
 
   <form method="post" class="surface form-panel comment-form"
@@ -37,8 +58,8 @@
         {% if f.errors %}<p class="field-error">{{ f.errors|join:", " }}</p>{% endif %}
       </div>
     {% endfor %}
-    <button class="button button-primary disabled:opacity-50">{% icon "chat" 16 %} Trimite comentariul</button>
-    <div id="wait" class="hidden wait-box"><span class="spinner" aria-hidden="true"></span><span>Se verifică mesajul…</span></div>
+    <button class="button button-primary disabled:opacity-50">{% icon "chat" 16 %} Post comment</button>
+    <div id="wait" class="hidden wait-box"><span class="spinner" aria-hidden="true"></span><span>Checking your message…</span></div>
   </form>
 </div>
 {% endblock %}

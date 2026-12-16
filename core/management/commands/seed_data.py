@@ -1,57 +1,61 @@
+from urllib.parse import urlparse
+
+from django.conf import settings
+from django.contrib.sites.models import Site
 from django.core.management.base import BaseCommand
 
 from core.models import Toxicity, VaccineRule
 
 VACCINES = [
     # species, vaccine, interval_days, boosters (None = repeats forever)
-    ("caine", "Rabie", 365, None),
-    ("caine", "Polivalent (DHPPi)", 365, None),
-    ("caine", "Leptospiroză", 365, None),
-    ("caine", "Tuse de canisă (Bordetella)", 365, None),
-    ("pisica", "Rabie", 365, None),
-    ("pisica", "Trivalent (FVRCP)", 365, None),
-    ("pisica", "Leucemie felină (FeLV)", 365, None),
-    ("iepure", "Mixomatoză + boala hemoragică (VHD)", 365, None),
+    ("caine", "Rabies", 365, None),
+    ("caine", "Combination vaccine (DHPPi)", 365, None),
+    ("caine", "Leptospirosis", 365, None),
+    ("caine", "Kennel cough (Bordetella)", 365, None),
+    ("pisica", "Rabies", 365, None),
+    ("pisica", "Feline combination (FVRCP)", 365, None),
+    ("pisica", "Feline leukemia (FeLV)", 365, None),
+    ("iepure", "Myxomatosis + rabbit haemorrhagic disease (RHD)", 365, None),
 ]
 
 # plant_name (latin/genus), common_name, species, level, note
 D, P = "caine", "pisica"
 TOXIC = [
-    ("Epipremnum", "pothos", D, "mediu", "Iritații ale gurii, salivație, vărsături."),
-    ("Epipremnum", "pothos", P, "mediu", "Iritații ale gurii, salivație, vărsături."),
-    ("Monstera", "monstera", D, "mediu", "Cristale de oxalat: iritații ale gurii și gâtului."),
-    ("Monstera", "monstera", P, "mediu", "Cristale de oxalat: iritații ale gurii și gâtului."),
-    ("Philodendron", "philodendron", D, "mediu", "Cristale de oxalat: iritații, salivație."),
-    ("Philodendron", "philodendron", P, "mediu", "Cristale de oxalat: iritații, salivație."),
-    ("Dieffenbachia", "dieffenbachia", D, "ridicat", "Umflarea gurii și a gâtului, dificultăți la înghițit."),
-    ("Dieffenbachia", "dieffenbachia", P, "ridicat", "Umflarea gurii și a gâtului, dificultăți la înghițit."),
-    ("Lilium", "crin", P, "letal", "FOARTE periculos: poate cauza insuficiență renală acută la pisici."),
-    ("Lilium", "crin", D, "usor", "Probleme digestive ușoare."),
-    ("Hemerocallis", "crin de zi", P, "letal", "Poate cauza insuficiență renală la pisici."),
-    ("Aloe", "aloe", D, "mediu", "Vărsături, diaree, letargie."),
-    ("Aloe", "aloe", P, "mediu", "Vărsături, diaree, letargie."),
-    ("Nerium oleander", "leandru", D, "letal", "Afectează inima; extrem de toxic."),
-    ("Nerium oleander", "leandru", P, "letal", "Afectează inima; extrem de toxic."),
-    ("Cycas revoluta", "palmier sago", D, "letal", "Toxic pentru ficat; foarte periculos."),
-    ("Cycas revoluta", "palmier sago", P, "letal", "Toxic pentru ficat; foarte periculos."),
-    ("Dracaena trifasciata", "limba soacrei", D, "usor", "Greață, vărsături."),
-    ("Dracaena trifasciata", "limba soacrei", P, "usor", "Greață, vărsături."),
-    ("Sansevieria", "limba soacrei", D, "usor", "Greață, vărsături."),
-    ("Sansevieria", "limba soacrei", P, "usor", "Greață, vărsături."),
-    ("Ficus benjamina", "ficus", D, "usor", "Iritații ale pielii și ale gurii."),
-    ("Ficus benjamina", "ficus", P, "usor", "Iritații ale pielii și ale gurii."),
-    ("Hedera", "iederă", D, "mediu", "Vărsături, salivație, diaree."),
-    ("Hedera", "iederă", P, "mediu", "Vărsături, salivație, diaree."),
-    ("Spathiphyllum", "crinul păcii", D, "mediu", "Cristale de oxalat: iritații ale gurii."),
-    ("Spathiphyllum", "crinul păcii", P, "mediu", "Cristale de oxalat: iritații ale gurii."),
-    ("Zamioculcas", "zamioculcas", D, "mediu", "Iritații ale gurii, vărsături."),
-    ("Zamioculcas", "zamioculcas", P, "mediu", "Iritații ale gurii, vărsături."),
-    ("Tulipa", "lalea", D, "mediu", "Bulbii sunt cei mai toxici."),
-    ("Tulipa", "lalea", P, "mediu", "Bulbii sunt cei mai toxici."),
-    ("Narcissus", "narcisă", D, "ridicat", "Vărsături, probleme cardiace; bulbii sunt cei mai toxici."),
-    ("Narcissus", "narcisă", P, "ridicat", "Vărsături, probleme cardiace; bulbii sunt cei mai toxici."),
-    ("Rhododendron", "azalee", D, "ridicat", "Salivație, vărsături, slăbiciune, probleme cardiace."),
-    ("Rhododendron", "azalee", P, "ridicat", "Salivație, vărsături, slăbiciune, probleme cardiace."),
+    ("Epipremnum", "pothos", D, "mediu", "Mouth irritation, drooling, vomiting."),
+    ("Epipremnum", "pothos", P, "mediu", "Mouth irritation, drooling, vomiting."),
+    ("Monstera", "monstera", D, "mediu", "Oxalate crystals: mouth and throat irritation."),
+    ("Monstera", "monstera", P, "mediu", "Oxalate crystals: mouth and throat irritation."),
+    ("Philodendron", "philodendron", D, "mediu", "Oxalate crystals: irritation, drooling."),
+    ("Philodendron", "philodendron", P, "mediu", "Oxalate crystals: irritation, drooling."),
+    ("Dieffenbachia", "dieffenbachia", D, "ridicat", "Swelling of the mouth and throat, difficulty swallowing."),
+    ("Dieffenbachia", "dieffenbachia", P, "ridicat", "Swelling of the mouth and throat, difficulty swallowing."),
+    ("Lilium", "lily", P, "letal", "VERY dangerous: can cause acute kidney failure in cats."),
+    ("Lilium", "lily", D, "usor", "Mild digestive upset."),
+    ("Hemerocallis", "daylily", P, "letal", "Can cause kidney failure in cats."),
+    ("Aloe", "aloe", D, "mediu", "Vomiting, diarrhoea, lethargy."),
+    ("Aloe", "aloe", P, "mediu", "Vomiting, diarrhoea, lethargy."),
+    ("Nerium oleander", "oleander", D, "letal", "Affects the heart; extremely toxic."),
+    ("Nerium oleander", "oleander", P, "letal", "Affects the heart; extremely toxic."),
+    ("Cycas revoluta", "sago palm", D, "letal", "Toxic to the liver; very dangerous."),
+    ("Cycas revoluta", "sago palm", P, "letal", "Toxic to the liver; very dangerous."),
+    ("Dracaena trifasciata", "snake plant", D, "usor", "Nausea, vomiting."),
+    ("Dracaena trifasciata", "snake plant", P, "usor", "Nausea, vomiting."),
+    ("Sansevieria", "snake plant", D, "usor", "Nausea, vomiting."),
+    ("Sansevieria", "snake plant", P, "usor", "Nausea, vomiting."),
+    ("Ficus benjamina", "weeping fig", D, "usor", "Skin and mouth irritation."),
+    ("Ficus benjamina", "weeping fig", P, "usor", "Skin and mouth irritation."),
+    ("Hedera", "english ivy", D, "mediu", "Vomiting, drooling, diarrhoea."),
+    ("Hedera", "english ivy", P, "mediu", "Vomiting, drooling, diarrhoea."),
+    ("Spathiphyllum", "peace lily", D, "mediu", "Oxalate crystals: mouth irritation."),
+    ("Spathiphyllum", "peace lily", P, "mediu", "Oxalate crystals: mouth irritation."),
+    ("Zamioculcas", "zz plant", D, "mediu", "Mouth irritation, vomiting."),
+    ("Zamioculcas", "zz plant", P, "mediu", "Mouth irritation, vomiting."),
+    ("Tulipa", "tulip", D, "mediu", "The bulbs are the most toxic part."),
+    ("Tulipa", "tulip", P, "mediu", "The bulbs are the most toxic part."),
+    ("Narcissus", "daffodil", D, "ridicat", "Vomiting, heart problems; the bulbs are the most toxic part."),
+    ("Narcissus", "daffodil", P, "ridicat", "Vomiting, heart problems; the bulbs are the most toxic part."),
+    ("Rhododendron", "azalea", D, "ridicat", "Drooling, vomiting, weakness, heart problems."),
+    ("Rhododendron", "azalea", P, "ridicat", "Drooling, vomiting, weakness, heart problems."),
 ]
 
 
@@ -66,4 +70,9 @@ class Command(BaseCommand):
             Toxicity.objects.get_or_create(
                 plant_name=plant, pet_species=sp,
                 defaults={"common_name": common, "level": level, "note": note})
+        # Emails (e.g. password reset) use the Site name; keep it in sync with SITE_URL instead of "example.com".
+        Site.objects.update_or_create(
+            pk=settings.SITE_ID,
+            defaults={"domain": urlparse(settings.SITE_URL).netloc or "localhost", "name": "Flauna"},
+        )
         self.stdout.write("Seed data OK")

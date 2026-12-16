@@ -24,6 +24,6 @@ class Command(BaseCommand):
             body = "; ".join(f"{t.title} – {t.target_name}" for t in items[:5])
             if len(items) > 5:
                 body += f" (+{len(items) - 5})"
-            if push.send_to_user(user, f"De făcut azi: {len(items)}", body, "/"):
+            if push.send_to_user(user, f"To do today: {len(items)}", body, "/"):
                 CareTask.objects.filter(pk__in=[t.pk for t in items]).update(last_notified=today)
                 self.stdout.write(f"Notified {user}: {len(items)} tasks")

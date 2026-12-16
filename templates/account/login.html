@@ -1,16 +1,16 @@
 {% extends "account/base_entrance.html" %}
 {% load allauth %}
-{% block head_title %}Conectare{% endblock head_title %}
+{% block head_title %}Log in{% endblock head_title %}
 {% block content %}
-  <h1 class="auth-title">Bine ai revenit</h1>
-  <p class="auth-text">Nu ai încă un cont? <a href="{{ signup_url }}">Înregistrează-te</a>.</p>
+  <h1 class="auth-title">Welcome back</h1>
+  <p class="auth-text">Don't have an account yet? <a href="{{ signup_url }}">Sign up</a>.</p>
   {% if not SOCIALACCOUNT_ONLY %}
     <form method="post" action="{% url 'account_login' %}" class="auth-form">
       {% csrf_token %}
       {{ form.as_p }}
       {{ redirect_field }}
       <div class="auth-form__actions">
-        <button type="submit" class="button button-primary button-lg w-full">Conectează-te</button>
+        <button type="submit" class="button button-primary button-lg w-full">Log in</button>
       </div>
     </form>
   {% endif %}

@@ -2,15 +2,15 @@
 {% load flauna %}
 {% block content %}
 <header class="page-heading">
-  <div><p class="eyebrow">Împreună învățăm</p><h1 class="page-title">Comunitatea Flauna</h1><p class="page-description">Întrebări, răspunsuri și idei de la oameni care iubesc natura.</p></div>
+  <div><p class="eyebrow">Learning together</p><h1 class="page-title">Flauna community</h1><p class="page-description">Questions, answers and ideas from people who love nature.</p></div>
   <div class="page-heading__actions">
-    <a href="{% url 'post_new' %}?c={{ cat|default:'plante' }}" class="button button-primary">{% icon "plus" 16 %} Postare nouă</a>
+    <a href="{% url 'post_new' %}?c={{ cat|default:'plante' }}" class="button button-primary">{% icon "plus" 16 %} New post</a>
   </div>
 </header>
 <div class="filter-tabs">
-  <a href="{% url 'forum_list' %}" class="filter-tab {% if not cat %}is-active{% endif %}">Toate</a>
-  <a href="?c=plante" class="filter-tab {% if cat == 'plante' %}is-active{% endif %}">🌿 Plante</a>
-  <a href="?c=animale" class="filter-tab {% if cat == 'animale' %}is-active{% endif %}">🐾 Animale</a>
+  <a href="{% url 'forum_list' %}" class="filter-tab {% if not cat %}is-active{% endif %}">All</a>
+  <a href="?c=plante" class="filter-tab {% if cat == 'plante' %}is-active{% endif %}">🌿 Plants</a>
+  <a href="?c=animale" class="filter-tab {% if cat == 'animale' %}is-active{% endif %}">🐾 Pets</a>
 </div>
 {% if posts %}
   <ul class="post-list">
@@ -20,6 +20,7 @@
         <div class="post-card__body">
           <a href="{{ p.get_absolute_url }}" class="post-card__title">{{ p.title }}</a>
           <div class="post-card__meta">
+            <span class="author"><span class="author__avatar" aria-hidden="true">{{ p.author|display_name|initial }}</span>{{ p.author|public_name }}</span>
             <span class="chip chip--{{ p.category }}">{{ p.get_category_display }}</span>
             <span>{{ p.created|date:"j M Y, H:i" }}</span>
             <span>{% icon "chat" 14 %} {{ p.comment_count }}</span>
@@ -32,9 +33,9 @@
 {% else %}
   <div class="surface empty-state">
     <span class="empty-state__icon" aria-hidden="true">💬</span>
-    <h2>Nicio postare încă</h2>
-    <p>Fii primul care întreabă ceva. Comunitatea te ajută cu plăcere.</p>
-    <div class="empty-state__actions"><a href="{% url 'post_new' %}?c={{ cat|default:'plante' }}" class="button button-primary">{% icon "plus" 16 %} Scrie o postare</a></div>
+    <h2>No posts yet</h2>
+    <p>Be the first to ask something. The community is happy to help.</p>
+    <div class="empty-state__actions"><a href="{% url 'post_new' %}?c={{ cat|default:'plante' }}" class="button button-primary">{% icon "plus" 16 %} Write a post</a></div>
   </div>
 {% endif %}
 {% endblock %}

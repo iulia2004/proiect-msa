@@ -103,48 +103,61 @@ def _vision_report(prompt, path):
     except Exception:
         log.exception("Ollama failed")
         return {
-            "health": "", "advice": "", "confidence": "",
-            "diagnosis": "Analiza AI nu este disponibilă acum. Verifică dacă serviciul Ollama rulează "
-                         "și dacă modelul a fost descărcat (vezi README).",
+            "health": "", "advice": "", "confidence": "", "variety": "",
+            "diagnosis": "AI analysis is not available right now. Check that the Ollama service is running "
+                         "and that the model has been downloaded (see README).",
         }
     try:
         d = json.loads(raw)
     except ValueError:
-        return {"health": "", "diagnosis": raw, "advice": "", "confidence": ""}
+        return {"health": "", "diagnosis": raw, "advice": "", "confidence": "", "variety": ""}
     return {
-        "health": _text(d.get("stare")),
-        "diagnosis": _text(d.get("diagnostic")),
-        "advice": _text(d.get("sfat")),
-        "confidence": _text(d.get("incredere")),
+        "health": _text(d.get("health")),
+        "diagnosis": _text(d.get("diagnosis")),
+        "advice": _text(d.get("advice")),
+        "confidence": _text(d.get("confidence")),
+        "variety": _variety(d.get("variety")),
     }
 
 
+_NO_VARIETY = {"", "none", "unknown", "n/a", "na", "null", "not sure", "no", "-", "species", "the species"}
+
+
+def _variety(v):
+    """Clean the cultivar name the model suggests; empty when it did not recognise one."""
+    v = str(v or "").strip().strip("'\"").strip()
+    return "" if v.casefold() in _NO_VARIETY or len(v) > 80 else v
+
+
 _FORMAT = (
-    'Răspunde DOAR cu JSON valid, în limba română, cu cheile: '
-    '"stare" (un singur cuvânt sau expresie scurtă), '
-    '"diagnostic" (ce vezi în poză, 2-4 propoziții), '
-    '"sfat" (listă de 3-5 sfaturi concrete și scurte), '
-    '"incredere" ("mică", "medie" sau "mare"). '
-    'Dacă nu ești sigur de ceva, spune asta clar.'
+    'Reply ONLY with valid JSON, in English, with the keys: '
+    '"health" (a single word or short phrase), '
+    '"diagnosis" (what you see in the photo, 2-4 sentences), '
+    '"advice" (a list of 3-5 short, concrete tips), '
+    '"confidence" ("low", "medium" or "high"). '
+    'If you are not sure about something, say so clearly.'
 )
 
 
 def diagnose_plant(path, species, common):
-    guess = f"{species} ({common})" if species else "necunoscută"
+    guess = f"{species} ({common})" if species else "unknown"
     prompt = (
-        f"Ești un expert în îngrijirea plantelor. Planta din poză a fost identificată probabil ca: {guess}. "
-        "Analizează frunzele, tulpina și pământul: pete, îngălbenire, uscare, dăunători, exces sau lipsă de apă. "
-        'La "stare" folosește: sănătoasă / probleme minore / probleme serioase. ' + _FORMAT
+        f"You are a plant care expert. The plant in the photo was probably identified as: {guess}. "
+        "Examine the leaves, stem and soil: spots, yellowing, drying, pests, too much or too little water. "
+        'For "health" use: healthy / minor problems / serious problems. '
+        'Also add the key "variety": the cultivar name (for example \'Thai Constellation\' or \'Albo\' for a '
+        "variegated Monstera, 'Marble Queen' for a Pothos) only if the photo clearly shows a well-known cultivar, "
+        "otherwise an empty string. Do not guess a cultivar for a plain green plant. " + _FORMAT
     )
     return _vision_report(prompt, path)
 
 
 def pet_advice(path, species, common):
-    guess = f"{species} ({common})" if species else "necunoscut"
+    guess = f"{species} ({common})" if species else "unknown"
     prompt = (
-        f"Ești un expert în îngrijirea animalelor de companie. Animalul din poză a fost identificat probabil ca: {guess}. "
-        'La "stare" descrie aspectul general vizibil. La "sfat" dă sfaturi de îngrijire pentru această specie '
-        "(hrană, mișcare, igienă, sănătate). Nu pune diagnostice medicale; recomandă medicul veterinar pentru orice îngrijorare. "
+        f"You are a pet care expert. The animal in the photo was probably identified as: {guess}. "
+        'For "health" describe the general visible appearance. For "advice" give care tips for this species '
+        "(food, exercise, hygiene, health). Do not make medical diagnoses; recommend a vet for any concern. "
         + _FORMAT
     )
     return _vision_report(prompt, path)
@@ -155,13 +168,13 @@ def moderate(text):
     if not settings.MODERATE_FORUM:
         return True, ""
     prompt = (
-        "Ești moderator pe un forum despre plante și animale de companie. Decide dacă mesajul de mai jos este acceptabil "
-        "(nu conține insulte, ură, spam, reclame sau conținut ilegal/periculos, de exemplu sfaturi de a face rău animalelor). "
-        'Răspunde DOAR cu JSON: {"ok": true sau false, "motiv": "scurt, în română, gol dacă ok"}.\n\nMesaj:\n' + text[:3000]
+        "You are a moderator on a forum about plants and pets. Decide whether the message below is acceptable "
+        "(no insults, hate, spam, ads or illegal/dangerous content, for example advice to harm animals). "
+        'Reply ONLY with JSON: {"ok": true or false, "reason": "short, in English, empty if ok"}.\n\nMessage:\n' + text[:3000]
     )
     try:
         d = json.loads(_chat(prompt, timeout=40))
-        return bool(d.get("ok", True)), str(d.get("motiv", ""))
+        return bool(d.get("ok", True)), str(d.get("reason", ""))
     except Exception:
         log.warning("Moderation unavailable - allowing post")
         return True, ""

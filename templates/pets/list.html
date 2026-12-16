@@ -3,23 +3,23 @@
 {% block content %}
 <header class="page-heading">
   <div>
-    <p class="eyebrow">Mica ta familie</p>
-    <h1 class="page-title">Animalele mele</h1>
-    <p class="page-description">Toate informațiile și îngrijirea companionilor tăi, într-un singur loc.</p>
+    <p class="eyebrow">Your little family</p>
+    <h1 class="page-title">My pets</h1>
+    <p class="page-description">All the details and care for your companions, in one place.</p>
   </div>
   <div class="page-heading__actions">
-    <a href="{% url 'pet_identify' %}" class="button button-secondary">{% icon "camera" 16 %} Identifică</a>
-    <a href="{% url 'pet_new' %}" class="button button-primary">{% icon "plus" 16 %} Adaugă un animal</a>
+    <a href="{% url 'pet_identify' %}" class="button button-secondary">{% icon "camera" 16 %} Identify</a>
+    <a href="{% url 'pet_new' %}" class="button button-primary">{% icon "plus" 16 %} Add a pet</a>
   </div>
 </header>
 {% if pets %}
   <ul class="pet-grid">
     {% for p in pets %}
       <li><a href="{{ p.get_absolute_url }}" class="pet-card">
-        <span class="pet-card__avatar pet-card__avatar--{{ p.species }}" aria-hidden="true">{{ p.species|species_emoji }}</span>
+        <span class="pet-card__avatar pet-card__avatar--{{ p.species }}" aria-hidden="true">{% if p.photo %}<img src="{{ p.photo.url }}" alt="" loading="lazy">{% else %}{{ p.species|species_emoji }}{% endif %}</span>
         <span class="pet-card__body">
           <strong>{{ p.name }}</strong>
-          <span>{{ p.get_species_display }}{% if p.breed %} · {{ p.breed }}{% endif %}</span>
+          <span>{{ p.get_species_display }}{% if p.breed %} · {{ p.breed }}{% endif %}{% if p.age_display %} · {{ p.age_display }}{% endif %}</span>
           <span class="chip">{% icon "pin" 13 %} {{ p.get_location_display }}</span>
         </span>
         <span class="pet-card__arrow">{% icon "arrow-right" 18 %}</span>
@@ -29,11 +29,11 @@
 {% else %}
   <div class="surface empty-state">
     <span class="empty-state__icon" aria-hidden="true">🐾</span>
-    <h2>Încă nu ai adăugat niciun animal</h2>
-    <p>Creează un profil pentru a ține la îndemână detaliile și reminderele de îngrijire.</p>
+    <h2>You haven't added any pets yet</h2>
+    <p>Create a profile to keep their details and care reminders at hand.</p>
     <div class="empty-state__actions">
-      <a href="{% url 'pet_identify' %}" class="button button-secondary">{% icon "camera" 16 %} Identifică din poză</a>
-      <a href="{% url 'pet_new' %}" class="button button-primary">Adaugă primul animal</a>
+      <a href="{% url 'pet_identify' %}" class="button button-secondary">{% icon "camera" 16 %} Identify from a photo</a>
+      <a href="{% url 'pet_new' %}" class="button button-primary">Add your first pet</a>
     </div>
   </div>
 {% endif %}

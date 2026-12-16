@@ -22,11 +22,11 @@ class PostAdmin(admin.ModelAdmin):
     list_filter = ("category", "is_hidden")
     actions = ["hide", "unhide"]
 
-    @admin.action(description="Ascunde postările selectate")
+    @admin.action(description="Hide selected posts")
     def hide(self, request, qs):
         qs.update(is_hidden=True)
 
-    @admin.action(description="Arată postările selectate")
+    @admin.action(description="Show selected posts")
     def unhide(self, request, qs):
         qs.update(is_hidden=False)
 

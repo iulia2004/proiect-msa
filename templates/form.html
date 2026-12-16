@@ -2,15 +2,15 @@
 {% load flauna %}
 {% block content %}
 <div class="narrow">
-  <a href="javascript:history.back()" class="back-link">{% icon "arrow-left" 16 %} Înapoi</a>
+  <a href="javascript:history.back()" class="back-link">{% icon "arrow-left" 16 %} Back</a>
   <header class="page-heading page-heading--compact">
-    <div><p class="eyebrow">Flauna · Îngrijire cu drag</p><h1 class="page-title">{{ title }}</h1></div>
+    <div><p class="eyebrow">Flauna · Care with love</p><h1 class="page-title">{{ title }}</h1></div>
   </header>
   <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} class="surface form-panel"
         {% if wait %}onsubmit="document.getElementById('wait').classList.remove('hidden'); this.querySelector('button[type=submit],button:not([type])').disabled = true;"{% endif %}>
     {% csrf_token %}
     {% if multipart %}
-      <div class="upload-hint">{% icon "camera" 18 %}<span>Pozele de pe telefon sunt redimensionate automat. Pentru rezultate clare, alege o fotografie luminoasă și focalizată.</span></div>
+      <div class="upload-hint">{% icon "camera" 18 %}<span>Phone photos are resized automatically. For clear results, choose a bright, in-focus photo.</span></div>
     {% endif %}
     {% for f in form %}
       <div class="field">
@@ -23,7 +23,7 @@
     <button class="button button-primary button-lg w-full sm:w-auto disabled:opacity-50">{{ submit }}</button>
     <div id="wait" class="hidden wait-box">
       <span class="spinner" aria-hidden="true"></span>
-      <span>Se lucrează… Analiza AI poate dura de la câteva secunde până la câteva minute (prima dată, mai mult). Nu închide pagina.</span>
+      <span>Working on it… The AI analysis can take from a few seconds to a few minutes (longer the first time). Please keep this page open.</span>
     </div>
   </form>
 </div>

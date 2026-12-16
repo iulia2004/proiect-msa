@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load flauna %}
 {% block content %}
-<a href="{% url 'plant_list' %}" class="back-link">{% icon "arrow-left" 16 %} Plantele mele</a>
+<a href="{% url 'plant_list' %}" class="back-link">{% icon "arrow-left" 16 %} My plants</a>
 <div class="detail-layout">
   <aside class="detail-layout__side">
     <div class="surface profile">
       {% if plant.photo %}
-        <div class="profile__photo"><img src="{{ plant.photo.url }}" alt="Fotografia plantei {{ plant }}"></div>
+        <div class="profile__photo"><img src="{{ plant.photo.url }}" alt="Photo of {{ plant }}"></div>
       {% else %}
         <div class="profile__photo profile__photo--empty" aria-hidden="true">🌿</div>
       {% endif %}
@@ -15,9 +15,12 @@
         {% if plant.species or plant.common_name %}<p class="profile__latin">{{ plant.species }}{% if plant.common_name %} · {{ plant.common_name }}{% endif %}</p>{% endif %}
         <div class="chip-row"><span class="chip">{% icon "pin" 13 %} {{ plant.get_location_display }}</span></div>
       </div>
-      <form method="post" action="{% url 'plant_delete' plant.pk %}" onsubmit="return confirm('Ștergi planta?')" class="profile__actions">{% csrf_token %}
-        <button class="button button-danger w-full">{% icon "trash" 16 %} Șterge planta</button>
-      </form>
+      <div class="profile__actions">
+        <a href="{% url 'plant_edit' plant.pk %}" class="button button-secondary">{% icon "edit" 16 %} Edit</a>
+        <form method="post" action="{% url 'plant_delete' plant.pk %}" onsubmit="return confirm('Delete this plant?')">{% csrf_token %}
+          <button class="button button-danger w-full">{% icon "trash" 16 %} Delete plant</button>
+        </form>
+      </div>
     </div>
   </aside>
 
@@ -25,24 +28,24 @@
     {% for pet, tox in alerts %}
       <div class="alert-card">
         <span class="alert-card__icon">{% icon "alert" 20 %}</span>
-        <div><strong>Toxică pentru {{ pet.name }}</strong> ({{ pet.get_species_display|lower }}) – nivel: {{ tox.get_level_display|lower }}.
-        {{ tox.note }} Ține planta departe de animal și sună medicul veterinar dacă a mâncat din ea.</div>
+        <div><strong>Toxic for {{ pet.name }}</strong> ({{ pet.get_species_display|lower }}) – severity: {{ tox.get_level_display|lower }}.
+        {{ tox.note }} Keep the plant away from your pet and call your vet if they have eaten any of it.</div>
       </div>
     {% endfor %}
 
     {% if scan %}{% include "_scan.html" %}{% endif %}
 
     <section class="surface section-card">
-      <div class="section-heading"><div><p class="eyebrow">Îngrijire</p><h2 class="section-title section-title--inside">Remindere</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">Care</p><h2 class="section-title section-title--inside">Reminders</h2></div></div>
       {% if tasks %}
         <ul class="task-list">{% for t in tasks %}{% include "_task.html" %}{% endfor %}</ul>
       {% else %}
-        <div class="empty-inline"><span class="empty-inline__emoji">💧</span><p>Niciun reminder activ. Adaugă unul mai jos.</p></div>
+        <div class="empty-inline"><span class="empty-inline__emoji">💧</span><p>No active reminders. Add one below.</p></div>
       {% endif %}
     </section>
 
     {% url 'plant_add_task' plant.pk as action %}
-    {% include "_task_form.html" with heading="Adaugă un reminder" %}
+    {% include "_task_form.html" with heading="Add a reminder" %}
   </div>
 </div>
 {% endblock %}

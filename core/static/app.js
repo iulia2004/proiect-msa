@@ -12,7 +12,7 @@ function resizePhoto(bitmap) {
   const context = canvas.getContext("2d");
   if (!context) {
     bitmap.close();
-    return Promise.reject(new Error("Nu s-a putut pregăti fotografia."));
+    return Promise.reject(new Error("Could not prepare the photo."));
   }
   try {
     context.drawImage(bitmap, 0, 0, width, height);
@@ -23,7 +23,7 @@ function resizePhoto(bitmap) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
-      else reject(new Error("Nu s-a putut pregăti fotografia."));
+      else reject(new Error("Could not prepare the photo."));
     }, "image/jpeg", 0.85);
   });
 }
@@ -46,9 +46,9 @@ document.querySelectorAll('input[type="file"][accept*="image"]').forEach((input)
       return;
     }
 
-    input.setCustomValidity("Așteaptă până pregătesc fotografia.");
+    input.setCustomValidity("Please wait while the photo is being prepared.");
     status.classList.remove("photo-status--error");
-    status.textContent = "Pregătesc fotografia pentru încărcare…";
+    status.textContent = "Preparing the photo for upload…";
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       const needsResize = file.size > PHOTO_COMPRESSION_THRESHOLD
@@ -56,7 +56,7 @@ document.querySelectorAll('input[type="file"][accept*="image"]').forEach((input)
         || file.type !== "image/jpeg";
       if (!needsResize) {
         bitmap.close();
-        status.textContent = "Fotografia este pregătită pentru încărcare.";
+        status.textContent = "The photo is ready to upload.";
         input.setCustomValidity("");
         return;
       }
@@ -69,15 +69,46 @@ document.querySelectorAll('input[type="file"][accept*="image"]').forEach((input)
       const files = new DataTransfer();
       files.items.add(compressed);
       input.files = files.files;
-      status.textContent = `Fotografie optimizată: ${formatFileSize(file.size)} → ${formatFileSize(compressed.size)}.`;
+      status.textContent = `Photo optimized: ${formatFileSize(file.size)} → ${formatFileSize(compressed.size)}.`;
       input.setCustomValidity("");
     } catch (error) {
       console.error("Photo preparation failed", error);
       status.classList.add("photo-status--error");
-      status.textContent = "Nu am putut citi această fotografie. Încearcă un JPG, PNG sau WebP.";
-      input.setCustomValidity("Alege o fotografie JPG, PNG sau WebP care poate fi deschisă.");
+      status.textContent = "Could not read this photo. Try a JPG, PNG or WebP.";
+      input.setCustomValidity("Choose a JPG, PNG or WebP photo that can be opened.");
     }
   });
+});
+
+// Show / hide password: an eye button inside every password field.
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.36 0 8.07 2.73 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.44 2.49"/><path d="M14.08 14.16a3 3 0 0 1-4.24-4.24"/><path d="M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14"/><path d="m2 2 20 20"/></svg>';
+
+document.querySelectorAll('input[type="password"]').forEach((input) => {
+  const wrap = document.createElement("span");
+  wrap.className = "password-field";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "password-toggle";
+  const render = (visible) => {
+    toggle.innerHTML = visible ? EYE_OFF : EYE;
+    toggle.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+    toggle.title = visible ? "Hide password" : "Show password";
+    toggle.setAttribute("aria-pressed", String(visible));
+  };
+  render(false);
+  toggle.addEventListener("click", () => {
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    render(visible);
+    input.focus({ preventScroll: true });
+  });
+  wrap.appendChild(toggle);
+  // Hide it again on submit, so the browser treats it as a password (e.g. when offering to save it).
+  if (input.form) input.form.addEventListener("submit", () => { input.type = "password"; render(false); });
 });
 
 function urlBase64ToUint8Array(b64) {
@@ -88,17 +119,17 @@ function urlBase64ToUint8Array(b64) {
 
 async function enablePush() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-    alert("Acest browser nu permite notificări push. Pe iPhone, adaugă mai întâi aplicația pe ecranul principal (Partajează → Adaugă pe ecranul principal) și deschide-o de acolo.");
+    alert("This browser does not support push notifications. On iPhone, first add the app to your Home Screen (Share → Add to Home Screen) and open it from there.");
     return;
   }
   const key = document.body.dataset.vapid;
   if (!key) {
-    alert("Cheile VAPID nu sunt setate în fișierul .env (vezi README, pasul 3).");
+    alert("The VAPID keys are not set in the .env file (see README, step 3).");
     return;
   }
   const perm = await Notification.requestPermission();
   if (perm !== "granted") {
-    alert("Ai refuzat notificările. Le poți permite din setările browserului pentru acest site.");
+    alert("You blocked notifications. You can allow them in your browser settings for this site.");
     return;
   }
   try {
@@ -115,9 +146,9 @@ async function enablePush() {
       headers: { "Content-Type": "application/json", "X-CSRFToken": document.body.dataset.csrf },
       body: JSON.stringify(sub.toJSON()),
     });
-    alert(r.ok ? "Notificările sunt active pe acest dispozitiv." : "Eroare la salvarea abonamentului.");
+    alert(r.ok ? "Notifications are now enabled on this device." : "Error while saving the subscription.");
   } catch (e) {
-    alert("Nu s-au putut activa notificările: " + e);
+    alert("Could not enable notifications: " + e);
   }
 }
 
